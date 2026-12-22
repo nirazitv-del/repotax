@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "repotax"
+version = "0.1.0"
+description = "Bundle-size-style AI Context Tax analyzer, PR delta reporter, standalone SVG badge generator, and .aiignore patch builder."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+repotax = "repotax.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

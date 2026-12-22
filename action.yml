@@ -1,0 +1,51 @@
+name: RepoTax — AI Context Tax Check
+description: Measure how many tokens AI coding agents burn to read this repository and fail or comment on context bloat.
+branding:
+  icon: activity
+  color: green
+
+inputs:
+  path:
+    description: "Directory to analyze"
+    required: false
+    default: "."
+  max-tokens:
+    description: "Optional hard ceiling for total context tokens (0 disables failure)"
+    required: false
+    default: "0"
+  badge-path:
+    description: "Optional path to write standalone SVG badge"
+    required: false
+    default: ""
+
+outputs:
+  total-tokens:
+    description: "Estimated total AI context tokens"
+    value: ${{ steps.run.outputs.total_tokens }}
+  rules-tokens:
+    description: "Estimated always-loaded agent instruction tokens"
+    value: ${{ steps.run.outputs.rules_tokens }}
+
+runs:
+  using: composite
+  steps:
+    - name: Run RepoTax
+      id: run
+      shell: bash
+      env:
+        PYTHONPATH: ${{ github.action_path }}/src
+      run: |
+        python3 -m repotax scan "${{ inputs.path }}" --format markdown >> "$GITHUB_STEP_SUMMARY"
+        JSON=$(python3 -m repotax scan "${{ inputs.path }}" --format json)
+        TOTAL=$(python3 -c "import json,sys; d=json.loads(sys.stdin.read()); print(d['total_tokens_est'])" <<< "$JSON")
+        RULES=$(python3 -c "import json,sys; d=json.loads(sys.stdin.read()); print(d['rules_tokens_est'])" <<< "$JSON")
+        echo "total_tokens=$TOTAL" >> "$GITHUB_OUTPUT"
+        echo "rules_tokens=$RULES" >> "$GITHUB_OUTPUT"
+        if [ -n "${{ inputs.badge-path }}" ]; then
+          python3 -m repotax badge "${{ inputs.path }}" -o "${{ inputs.badge-path }}"
+        fi
+        MAX="${{ inputs.max-tokens }}"
+        if [ "$MAX" -gt 0 ] && [ "$TOTAL" -gt "$MAX" ]; then
+          echo "RepoTax failed: $TOTAL est. tokens exceeds max-tokens ($MAX)"
+          exit 1
+        fi
